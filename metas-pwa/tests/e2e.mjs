@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
+import { createServer } from 'vite';
 
-const url = process.env.PREVIEW_URL || 'http://localhost:4173/';
+const server = process.env.PREVIEW_URL ? null : await createServer({ server: { host: '127.0.0.1', port: 0 } });
+if (server) await server.listen();
+const url = process.env.PREVIEW_URL || server.resolvedUrls.local[0];
 const browser = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true });
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
 let page = await context.newPage();
@@ -49,6 +52,7 @@ try {
   await save();
   await page.waitForTimeout(300);
   await amounts(180000, 120000, 0);
+  assert.equal(await page.getByRole('progressbar', { name: 'Avance de la meta' }).innerText(), '60%');
   console.log('Paso 2: disponible 180000, reservado 120000, gastado 0');
 
   await openForm('Registrar gasto');
@@ -59,6 +63,7 @@ try {
   await save();
   await page.waitForTimeout(300);
   let data = await amounts(180000, 40000, 80000);
+  assert.equal(await page.getByRole('progressbar', { name: 'Avance de la meta' }).innerText(), '60%');
   assert.equal(data.movements.filter(m => m.kind === 'expense').length, 1);
   console.log('Paso 3: disponible 180000, reservado 40000, gastado 80000');
 
@@ -84,9 +89,11 @@ try {
   await mkdir('screenshots', { recursive: true });
   await page.screenshot({ path: 'screenshots/01-hoy.png', fullPage: true });
   await page.getByRole('button', { name: 'Metas', exact: true }).click();
+  assert.equal(await page.getByRole('progressbar', { name: 'Avance de la meta' }).innerText(), '60%');
   await page.screenshot({ path: 'screenshots/02-metas.png', fullPage: true });
   await page.getByRole('button', { name: 'Mi mes', exact: true }).click();
   await page.screenshot({ path: 'screenshots/03-mi-mes.png' });
 } finally {
   await browser.close();
+  if (server) await server.close();
 }

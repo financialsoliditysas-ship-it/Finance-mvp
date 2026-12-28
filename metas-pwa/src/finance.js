@@ -13,6 +13,11 @@ export function goalBalance(data, goalId) {
   const moves=data.movements.filter(m=>m.goalId===goalId);
   return { reserved:moves.reduce((n,m)=>n+(m.kind==='reserve'?m.amount:m.kind==='return'||m.kind==='expense'?-m.amount:0),0), spent:moves.filter(m=>m.kind==='expense').reduce((n,m)=>n+m.amount,0) };
 }
+export function goalProgress(data, goal) {
+  if (!goal || !Number.isFinite(goal.target) || goal.target<=0) return 0;
+  const {reserved,spent}=goalBalance(data,goal.id);
+  return Math.max(0,Math.round(100*(reserved+spent)/goal.target));
+}
 export function validate(data, movement, editingId=null) {
   if (!Number.isFinite(movement.amount) || movement.amount<=0) return 'El monto debe ser mayor que cero.';
   if (['reserve','return'].includes(movement.kind) && !movement.goalId) return 'Selecciona una meta.';
